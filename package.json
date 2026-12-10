@@ -1,0 +1,26 @@
+{
+  "name": "offckb-qr-devnet-plugin",
+  "version": "0.1.0",
+  "private": false,
+  "description": "Devnet-only offckb plugin to try the SPHINCS+ quantum-resistant lock",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/humble-little-bear/offckb-qr-devnet-plugin.git"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@ckb-ccc/core": "^1.1.4"
+  },
+  "offckb": {
+    "apiVersion": 1,
+    "command": "qr-lock",
+    "entry": "cli.cjs",
+    "description": "Try the SPHINCS+ quantum-resistant lock on a local pure offckb devnet",
+    "permissions": [
+      "devnet-read"
+    ]
+  }
+}

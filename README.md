@@ -1,0 +1,73 @@
+# offckb-qr-devnet-plugin
+
+这是一个 **仅限本地 pure-devnet** 的 offckb JavaScript 插件，用来让开发者用 offckb **尝鲜** SPHINCS+ 抗量子 lock：生成测试密钥、算 args、得到本地地址、转入、再花出。
+
+仓库托管在 **humble-little-bear** 名下，方便对外分享。它不是 `ckb-devrel/offckb` 的一部分，也不会改 offckb 核心或 changeset。
+
+## 它是什么 / 不是什么
+
+- **是**：本地尝鲜工具；依赖已发布的 offckb canary（genesis 里带 `quantum_resistant_lock`）。
+- **不是**：主网/测试网钱包；不是生产密钥管理；**不会打印私钥**。
+- 本地 `code_hash` 是 type id，和主网/测试网不同——本插件只编码本地参数。
+
+## 前置条件
+
+1. Node ≥ 22
+2. 已安装带抗量子脚本的 offckb canary，例如 `@offckb/cli@0.5.0-canary-6826735`
+3. 本地 pure-devnet 已用该 canary 初始化并在跑（旧链需全量 `offckb clean`，不要只用 `-d`）
+4. 当前预编译 `bin/qr-helper` 为 **Linux x86_64**；其他平台需按 `helper-src/` 自行编译替换
+
+## 安装依赖并 link
+
+```bash
+git clone https://github.com/humble-little-bear/offckb-qr-devnet-plugin.git
+cd offckb-qr-devnet-plugin
+npm install
+
+# fund / spend 必须 trusted：沙箱的 devnet-read 网关不能 send_transaction
+offckb plugin link . --trust --allow devnet-read
+offckb plugin list
+```
+
+若用隔离 HOME 跑 canary（推荐），所有 offckb 命令都带同一个 HOME：
+
+```bash
+export HOME=/path/to/isolated-home
+export PATH=/path/to/canary/prefix/node_modules/.bin:$PATH
+```
+
+## 五步尝鲜
+
+```bash
+# 1) 生成 SPHINCS+ 测试密钥（私钥文件 mode 600，永不打印内容）
+offckb qr-lock keygen
+
+# 2–3) 查看 lock args 与本地 QR 地址
+offckb qr-lock show
+
+# 4) 转入（走 offckb deposit）。QR lock 单 cell 占用约 73 CKB；
+#    若还要找零回 QR，请一次多打一些（例如 200），否则找零会低于占用下限。
+#    插件进程里 HOME 会被清掉，隔离环境务必传 --home。
+offckb qr-lock fund 200 --home "$HOME"
+
+# 5) 花出（SPHINCS+ 签 CKB_TX_MESSAGE_ALL，再 send_transaction）
+#    转到普通 secp 地址时，若金额低于 ~61 CKB 占用下限，会自动抬到下限。
+offckb qr-lock spend --amount 10 --rpc http://127.0.0.1:8114
+```
+
+可选：`--sk <file>`、`--to <addr>`、`--fee 0.001`、`--no-change`。
+
+## 权限说明
+
+| 步骤 | 沙箱 + devnet-read | trusted + devnet-read |
+| --- | --- | --- |
+| keygen / show | 可以 | 可以 |
+| fund / spend | **不行**（只读 RPC 网关禁止发交易） | 需要；spend 直连本地 RPC（默认 `http://127.0.0.1:8114`） |
+
+## 参数集
+
+固定 `sphincs-sha2-128s`。args = blake2b(personal=`ckb-sphincs+-sct`, 前缀 `8001010162` ‖ 公钥)。签名消息个人化 `ckb-sphincs+-msg`（CKB_TX_MESSAGE_ALL）。密码学由 `bin/qr-helper` 完成（fips205 + ckb-fips205-utils）。
+
+## 许可
+
+MIT。
