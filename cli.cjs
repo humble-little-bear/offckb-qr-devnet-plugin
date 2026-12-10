@@ -43,8 +43,8 @@ function printHelp() {
       '',
       'Options:',
       '  --sk <file>            Secret key path (default: plugin dataPath/keys/sphincs-sha2-128s.sk)',
-      '  --home <dir>           HOME for spawning offckb deposit (plugin env strips HOME)',
-      '  --rpc <url>            Local RPC for send_transaction (default http://127.0.0.1:8114)',
+      '  --home <dir>           offckb HOME (plugin env strips HOME; used by fund and spend)',
+      '  --rpc <url>            Override local RPC for spend (default: offckb settings devnet.rpcUrl)',
       '  --fee <ckb>            Fee for spend (default 0.001)',
       '',
       'Install from GitHub (trusted required for fund/spend):',
@@ -94,7 +94,13 @@ function cellDepFromSystem(systemScript) {
 function ensureKeygen(context, argv) {
   const skPath = resolveSkPath(context, argv);
   if (fs.existsSync(skPath)) {
-    fail('密钥文件已存在，拒绝覆盖: ' + skPath + '（只报告路径与权限，不打印内容）');
+    const meta = skMeta(skPath);
+    console.log('已有测试密钥，没有覆盖。');
+    console.log('secret_key_path: ' + meta.path);
+    console.log('secret_key_mode: ' + meta.mode);
+    console.log('继续用: offckb qr-lock show');
+    console.log('若要另生成一把，用 --sk 指定一个新文件。');
+    return;
   }
   fs.mkdirSync(path.dirname(skPath), { recursive: true, mode: 0o700 });
   const { stdout } = runHelper(['keygen', skPath]);
@@ -215,7 +221,8 @@ async function cmdSpend(context, argv) {
   const ccc = loadCcc();
   const qrLock = qrScriptFromArgs(systemScript, lockArgs);
   const qrDep = cellDepFromSystem(systemScript);
-  const writeRpc = resolveWriteRpc(argv);
+  const writeRpc = resolveWriteRpc(argv, context);
+  console.log('rpc: ' + writeRpc);
   // Prefer direct local RPC in trusted mode (read gateway cannot send_transaction).
   const client = new ccc.ClientPublicTestnet({ url: writeRpc });
   const cells = [];
@@ -348,7 +355,11 @@ async function cmdSpend(context, argv) {
   fs.writeFileSync(inputPath, JSON.stringify(in0, null, 2), { mode: 0o600 });
 
   const signed = runHelper(['sign-tx', skPath, unsignedPath, inputPath, signedPath]);
-  process.stdout.write(signed.stdout);
+  const helperOut = String(signed.stdout || '')
+    .split(/\r?\n/)
+    .filter(function (line) { return !/^tx hash:/i.test(line); })
+    .join('\n');
+  if (helperOut) process.stdout.write(helperOut.endsWith('\n') ? helperOut : helperOut + '\n');
   if (signed.stderr) process.stderr.write(signed.stderr);
   const signedTx = JSON.parse(fs.readFileSync(signedPath, 'utf8'));
 

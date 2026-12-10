@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2021"
 
 [dependencies]
-ckb-fips205-utils = { path = "../upstream/quantum-resistant-lock-script/crates/ckb-fips205-utils", features = ["signing"] }
+ckb-fips205-utils = { git = "https://github.com/nervosnetwork/quantum-resistant-lock-script", rev = "082c0a19ce4e0b2c0b00f7b46f423f59a30afc71", features = ["signing"] }
 fips205 = { version = "0.4.1", features = ["slh_dsa_sha2_128s"] }
 blake2b_simd = "1"
 rand_core = { version = "0.6", features = ["getrandom"] }

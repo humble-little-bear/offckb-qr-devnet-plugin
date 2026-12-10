@@ -33,6 +33,8 @@ offckb plugin list
 offckb plugin remove qr-lock
 ```
 
+`plugin remove` 会保留插件数据，所以以前生成的测试密钥还在。再跑 `keygen` 不会覆盖它，会提示已有密钥。直接 `offckb qr-lock show` 就能看原来的地址。
+
 若用隔离 HOME 跑 canary（推荐），所有 offckb 命令都带同一个 HOME：
 
 ```bash
@@ -40,23 +42,25 @@ export HOME=/path/to/isolated-home
 export PATH=/path/to/canary/prefix/node_modules/.bin:$PATH
 ```
 
-## 五步尝鲜
+## 尝鲜步骤
 
 ```bash
 # 1) 生成 SPHINCS+ 测试密钥（私钥文件 mode 600，永不打印内容）
 offckb qr-lock keygen
 
-# 2–3) 查看 lock args 与本地 QR 地址
+# 2) 查看 lock args 与本地 QR 地址
 offckb qr-lock show
 
-# 4) 转入（走 offckb deposit）。QR lock 单 cell 占用约 73 CKB；
+# 3) 转入（走 offckb deposit）。QR lock 单 cell 占用约 73 CKB；
 #    若还要找零回 QR，请一次多打一些（例如 200），否则找零会低于占用下限。
 #    插件进程里 HOME 会被清掉，隔离环境务必传 --home。
 offckb qr-lock fund 200 --home "$HOME"
 
-# 5) 花出（SPHINCS+ 签 CKB_TX_MESSAGE_ALL，再 send_transaction）
+# 4) 花出（SPHINCS+ 签 CKB_TX_MESSAGE_ALL，再 send_transaction）
 #    转到普通 secp 地址时，若金额低于 ~61 CKB 占用下限，会自动抬到下限。
-offckb qr-lock spend --amount 10 --rpc http://127.0.0.1:8114
+#    不写 --rpc 时，spend 读取这个 HOME 里 offckb 配置的 devnet RPC，
+#    和 fund 用的是同一条本地链。隔离 HOME 时两边都传 --home。
+offckb qr-lock spend --amount 10 --home "$HOME"
 ```
 
 可选：`--sk <file>`、`--to <addr>`、`--fee 0.001`、`--no-change`。
@@ -65,8 +69,8 @@ offckb qr-lock spend --amount 10 --rpc http://127.0.0.1:8114
 
 | 步骤 | 沙箱 + devnet-read | trusted + devnet-read |
 | --- | --- | --- |
-| keygen / show | 可以 | 可以 |
-| fund / spend | **不行**（只读 RPC 网关禁止发交易） | 需要；spend 直连本地 RPC（默认 `http://127.0.0.1:8114`） |
+| keygen / show | 插件本身允许；但 offckb 沙箱若缺 socat，命令在进入插件前就会失败 | 可以 |
+| fund / spend | **不行**（只读 RPC 网关禁止发交易） | 需要。spend 默认读 offckb 配置里的 devnet RPC，可用 `--rpc` 覆盖 |
 
 ## 参数集
 
