@@ -17,16 +17,20 @@
 3. 本地 pure-devnet 已用该 canary 初始化并在跑（旧链需全量 `offckb clean`，不要只用 `-d`）
 4. 当前预编译 `bin/qr-helper` 为 **Linux x86_64**；其他平台需按 `helper-src/` 自行编译替换
 
-## 安装依赖并 link
+## 安装
+
+不用 clone，也不用 `plugin link`。直接从 GitHub 仓库安装：
 
 ```bash
-git clone https://github.com/humble-little-bear/offckb-qr-devnet-plugin.git
-cd offckb-qr-devnet-plugin
-npm install
-
 # fund / spend 必须 trusted：沙箱的 devnet-read 网关不能 send_transaction
-offckb plugin link . --trust --allow devnet-read
+offckb plugin install github:humble-little-bear/offckb-qr-devnet-plugin --trust --allow devnet-read
 offckb plugin list
+```
+
+如果本机已经用 `plugin link` 挂过同名命令 `qr-lock`，先卸掉再装：
+
+```bash
+offckb plugin remove qr-lock
 ```
 
 若用隔离 HOME 跑 canary（推荐），所有 offckb 命令都带同一个 HOME：

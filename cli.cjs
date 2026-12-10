@@ -47,8 +47,8 @@ function printHelp() {
       '  --rpc <url>            Local RPC for send_transaction (default http://127.0.0.1:8114)',
       '  --fee <ckb>            Fee for spend (default 0.001)',
       '',
-      'Link (trusted required for fund/spend):',
-      '  offckb plugin link /path/to/offckb-qr-devnet-plugin --trust --allow devnet-read',
+      'Install from GitHub (trusted required for fund/spend):',
+      '  offckb plugin install github:humble-little-bear/offckb-qr-devnet-plugin --trust --allow devnet-read',
     ].join('\n'),
   );
 }
