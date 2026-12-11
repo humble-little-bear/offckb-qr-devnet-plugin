@@ -6,15 +6,15 @@ The repository is hosted under **humble-little-bear** so it is easy to share pub
 
 ## What it is / is not
 
-- **It is**: a tool for trying things out locally; it depends on a published offckb canary (whose genesis includes `quantum_resistant_lock`).
+- **It is**: a tool for trying things out locally; it depends on offckb 0.5.1 or later (whose devnet genesis includes `quantum_resistant_lock`).
 - **It is not**: a mainnet/testnet wallet; not production key management; it **never prints the private key**.
 - The local `code_hash` is a type id and differs from mainnet/testnet — this plugin only encodes the local parameters.
 
 ## Prerequisites
 
 1. Node ≥ 22
-2. An offckb canary with the quantum-resistant script installed, for example `@offckb/cli@0.5.0-canary-6826735`
-3. A local pure-devnet initialized and running with that canary (for an old chain, run a full `offckb clean`, not just `-d`)
+2. offckb 0.5.1 or later, which includes the quantum-resistant script: `npm install -g @offckb/cli@0.5.1`
+3. A local pure-devnet initialized and running with offckb 0.5.1 or later (for an old chain, run a full `offckb clean`, not just `-d`)
 4. The prebuilt `qr-helper` supports **Linux x86_64** (`bin/qr-helper`) and **macOS arm64 / Apple silicon** (`bin/qr-helper-darwin-arm64`); the plugin picks one automatically for the current platform. Other platforms get an "unsupported" message and can build it themselves from `helper-src/`
 
 ## Install
@@ -35,11 +35,11 @@ offckb plugin remove qr-lock
 
 `plugin remove` keeps the plugin data, so a previously generated test key is still there. Running `keygen` again will not overwrite it; it reports that a key already exists. Just run `offckb qr-lock show` to see the original address.
 
-If you run the canary with an isolated HOME (recommended), pass the same HOME to every offckb command:
+If you run offckb with an isolated HOME (recommended), pass the same HOME to every offckb command:
 
 ```bash
 export HOME=/path/to/isolated-home
-export PATH=/path/to/canary/prefix/node_modules/.bin:$PATH
+export PATH=/path/to/offckb/prefix/node_modules/.bin:$PATH
 ```
 
 ## Try it out
