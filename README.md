@@ -15,7 +15,7 @@
 1. Node ≥ 22
 2. 已安装带抗量子脚本的 offckb canary，例如 `@offckb/cli@0.5.0-canary-6826735`
 3. 本地 pure-devnet 已用该 canary 初始化并在跑（旧链需全量 `offckb clean`，不要只用 `-d`）
-4. 当前预编译 `bin/qr-helper` 为 **Linux x86_64**；其他平台需按 `helper-src/` 自行编译替换
+4. 预编译 `qr-helper` 支持 **Linux x86_64**（`bin/qr-helper`）和 **macOS arm64 / Apple 芯片**（`bin/qr-helper-darwin-arm64`），插件会按当前平台自动选择；其他平台会直接提示不支持，可按 `helper-src/` 自行编译
 
 ## 安装
 
