@@ -188,7 +188,7 @@ async function cmdFund(context, argv) {
     fail(
       'offckb deposit failed (exit ' +
         r.status +
-        '). If it reports Insufficient CKB, retry later; also make sure --home points to the running canary pure-devnet.',
+        '). If it reports Insufficient CKB, retry later; also make sure --home points to the running offckb 0.5.1 pure-devnet.',
     );
   }
 }
