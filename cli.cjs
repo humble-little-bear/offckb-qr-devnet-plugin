@@ -58,7 +58,7 @@ function loadCcc() {
     return require('@ckb-ccc/core');
   } catch (e) {
     fail(
-      '缺少依赖 @ckb-ccc/core。请在插件目录执行: npm install\n' +
+      'Missing dependency @ckb-ccc/core. Run in the plugin directory: npm install\n' +
         String(e && e.message ? e.message : e),
     );
   }
@@ -84,7 +84,7 @@ function qrScriptFromArgs(systemScript, lockArgs) {
 
 function cellDepFromSystem(systemScript) {
   const dep = systemScript.cellDeps && systemScript.cellDeps[0] && systemScript.cellDeps[0].cellDep;
-  if (!dep || !dep.outPoint) fail('quantum_resistant_lock 缺少 cellDeps');
+  if (!dep || !dep.outPoint) fail('quantum_resistant_lock has no cellDeps');
   return {
     outPoint: { txHash: dep.outPoint.txHash, index: Number(dep.outPoint.index) },
     depType: dep.depType || 'code',
@@ -95,11 +95,11 @@ function ensureKeygen(context, argv) {
   const skPath = resolveSkPath(context, argv);
   if (fs.existsSync(skPath)) {
     const meta = skMeta(skPath);
-    console.log('已有测试密钥，没有覆盖。');
+    console.log('A test key already exists; it was not overwritten.');
     console.log('secret_key_path: ' + meta.path);
     console.log('secret_key_mode: ' + meta.mode);
-    console.log('继续用: offckb qr-lock show');
-    console.log('若要另生成一把，用 --sk 指定一个新文件。');
+    console.log('Continue with: offckb qr-lock show');
+    console.log('To generate another key, use --sk to point to a new file.');
     return;
   }
   fs.mkdirSync(path.dirname(skPath), { recursive: true, mode: 0o700 });
@@ -122,7 +122,7 @@ function cmdShow(context, argv) {
   const systemScript = readSystemScripts(context);
   const skPath = resolveSkPath(context, argv);
   if (!fs.existsSync(skPath)) {
-    fail('找不到密钥文件: ' + skPath + '。先运行: offckb qr-lock keygen');
+    fail('Key file not found: ' + skPath + '. Run first: offckb qr-lock keygen');
   }
   const meta = skMeta(skPath);
   const { stdout } = runHelper(['info', skPath]);
@@ -158,18 +158,18 @@ async function cmdFund(context, argv) {
   // pos[0] is 'fund', pos[1] is amount
   const ckb = pos[1];
   if (!ckb || !/^\d+(\.\d+)?$/.test(ckb)) {
-    fail('用法: offckb qr-lock fund <ckb> [--sk file] [--home dir]');
+    fail('Usage: offckb qr-lock fund <ckb> [--sk file] [--home dir]');
   }
   const systemScript = readSystemScripts(context);
   const skPath = resolveSkPath(context, argv);
-  if (!fs.existsSync(skPath)) fail('找不到密钥文件: ' + skPath + '。先 keygen。');
+  if (!fs.existsSync(skPath)) fail('Key file not found: ' + skPath + '. Run keygen first.');
   const { stdout } = runHelper(['info', skPath]);
   const info = parseHelperInfo(stdout);
   const ccc = loadCcc();
   const script = qrScriptFromArgs(systemScript, info.lock_args);
   const address = encodeAddress(ccc, script, context.devnet.addressPrefix || 'ckt');
   if (!context.cli || !context.cli.entry) {
-    fail('context.cli.entry 为空，无法调用 offckb deposit');
+    fail('context.cli.entry is empty; cannot call offckb deposit');
   }
   const home = resolveHome(argv);
   console.log('funding address: ' + address);
@@ -186,9 +186,9 @@ async function cmdFund(context, argv) {
   if (r.stderr) process.stderr.write(r.stderr);
   if (r.status !== 0) {
     fail(
-      'offckb deposit 失败 (exit ' +
+      'offckb deposit failed (exit ' +
         r.status +
-        ')。若提示 Insufficient CKB，可稍后重试；并确认 --home 指向正在跑的 canary pure-devnet。',
+        '). If it reports Insufficient CKB, retry later; also make sure --home points to the running canary pure-devnet.',
     );
   }
 }
@@ -197,7 +197,7 @@ function parseFlag(argv, name) {
   const i = argv.indexOf(name);
   if (i < 0) return undefined;
   const v = argv[i + 1];
-  if (!v || v.startsWith('-')) fail(name + ' 需要一个参数');
+  if (!v || v.startsWith('-')) fail(name + ' requires a value');
   return v;
 }
 
@@ -208,15 +208,15 @@ async function cmdSpend(context, argv) {
   const amount = parseFlag(argv, '--amount');
   const feeStr = parseFlag(argv, '--fee') || '0.001';
   if (!amount || !/^\d+(\.\d+)?$/.test(amount)) {
-    fail('用法: offckb qr-lock spend --to <addr> --amount <ckb> [--fee 0.001] [--sk file] [--rpc url]');
+    fail('Usage: offckb qr-lock spend --to <addr> --amount <ckb> [--fee 0.001] [--sk file] [--rpc url]');
   }
   const systemScript = readSystemScripts(context);
   const skPath = resolveSkPath(context, argv);
-  if (!fs.existsSync(skPath)) fail('找不到密钥文件: ' + skPath);
+  if (!fs.existsSync(skPath)) fail('Key file not found: ' + skPath);
   const { stdout } = runHelper(['info', skPath]);
   const info = parseHelperInfo(stdout);
   const pubkeyHex = (info['pubkey(32 bytes)'] || '').replace(/^0x/, '');
-  if (pubkeyHex.length !== 64) fail('pubkey 长度异常');
+  if (pubkeyHex.length !== 64) fail('Unexpected pubkey length');
   const lockArgs = info.lock_args;
   const ccc = loadCcc();
   const qrLock = qrScriptFromArgs(systemScript, lockArgs);
@@ -227,7 +227,7 @@ async function cmdSpend(context, argv) {
   const client = new ccc.ClientPublicTestnet({ url: writeRpc });
   const cells = [];
   for await (const cell of client.findCellsByLock(qrLock, null, true)) cells.push(cell);
-  if (cells.length === 0) fail('QR 地址没有 live cell。先 fund。');
+  if (cells.length === 0) fail('The QR address has no live cell. Run fund first.');
   // Spend the largest cell for the demo.
   cells.sort(function (a, b) {
     return Number(b.cellOutput.capacity - a.cellOutput.capacity);
@@ -238,7 +238,7 @@ async function cmdSpend(context, argv) {
   const feeFp = ccc.fixedPointFrom(feeStr);
   if (inputCell.cellOutput.capacity <= amountFp + feeFp) {
     fail(
-      '余额不足: have ' +
+      'Insufficient balance: have ' +
         ccc.fixedPointToString(inputCell.cellOutput.capacity) +
         ' need amount+fee ' +
         ccc.fixedPointToString(amountFp + feeFp),
@@ -407,7 +407,7 @@ async function main() {
     await cmdSpend(context, argv);
     return;
   }
-  fail('未知命令: ' + cmd + '。运行 offckb qr-lock --help');
+  fail('Unknown command: ' + cmd + '. Run offckb qr-lock --help');
 }
 
 main().catch(function (err) {
