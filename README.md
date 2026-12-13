@@ -8,7 +8,7 @@ The repository is hosted under **humble-little-bear** so it is easy to share pub
 
 - **It is**: a tool for trying things out locally; it depends on offckb 0.5.1 or later (whose devnet genesis includes `quantum_resistant_lock`).
 - **It is not**: a mainnet/testnet wallet; not production key management; it **never prints the private key**.
-- The local `code_hash` is a type id and differs from mainnet/testnet — this plugin only encodes the local parameters.
+- The local `code_hash` differs from mainnet/testnet — this plugin only encodes the local parameters. With offckb 0.5.1 that local `code_hash` is a type id. If a later offckb describes the same local genesis cell by its data hash with `hash_type` `data2`, `show` prints the new address and the earlier type id address, and `spend` can still use cells funded on the earlier type id address.
 
 ## Prerequisites
 

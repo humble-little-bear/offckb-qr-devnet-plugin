@@ -82,6 +82,37 @@ function qrScriptFromArgs(systemScript, lockArgs) {
   };
 }
 
+// offckb 0.5.1 pure-devnet descriptor is the genesis type id.
+// A later offckb descriptor for the same genesis cell uses the data hash with hash_type data2.
+// The type id stays on cells funded before that descriptor change.
+const LEGACY_LOCAL_TYPE_ID = '0x7602645ed1d3d20e423dd1654349910a1887a8bffec5147bab560548be551b62';
+const LOCAL_DATA2_CODE_HASH = '0x49417a0ed39196e8d90d0088ca98bf6b881966ba1c2ea12160ca42141787565e';
+
+function isLocalData2Descriptor(systemScript) {
+  return (
+    !!systemScript &&
+    systemScript.hashType === 'data2' &&
+    String(systemScript.codeHash || '').toLowerCase() === LOCAL_DATA2_CODE_HASH
+  );
+}
+
+function legacyLocalTypeIdScript(lockArgs) {
+  return {
+    codeHash: LEGACY_LOCAL_TYPE_ID,
+    hashType: 'type',
+    args: lockArgs,
+  };
+}
+
+function lockFromCell(cell) {
+  const lock = cell.cellOutput.lock;
+  return {
+    codeHash: lock.codeHash,
+    hashType: lock.hashType,
+    args: lock.args,
+  };
+}
+
 function cellDepFromSystem(systemScript) {
   const dep = systemScript.cellDeps && systemScript.cellDeps[0] && systemScript.cellDeps[0].cellDep;
   if (!dep || !dep.outPoint) fail('quantum_resistant_lock has no cellDeps');
@@ -140,7 +171,20 @@ function cmdShow(context, argv) {
   console.log('secret_key_path: ' + meta.path);
   console.log('secret_key_mode: ' + meta.mode);
   console.log('secret_key_bytes: ' + meta.bytes);
-  console.log('note: local code_hash is a type id and differs from mainnet/testnet');
+  if (systemScript.hashType === 'type') {
+    console.log('note: local code_hash is a type id and differs from mainnet/testnet');
+  } else if (isLocalData2Descriptor(systemScript)) {
+    console.log('note: local code_hash is a data hash with hash_type data2 and differs from mainnet/testnet');
+    const legacyAddress = encodeAddress(
+      ccc,
+      legacyLocalTypeIdScript(lockArgs),
+      context.devnet.addressPrefix || 'ckt',
+    );
+    console.log('legacy_type_id_address: ' + legacyAddress);
+    console.log('note: cells funded on the earlier type id address stay there; spend can still use them');
+  } else {
+    console.log('note: local code_hash differs from mainnet/testnet');
+  }
 }
 
 async function cmdFund(context, argv) {
@@ -227,12 +271,28 @@ async function cmdSpend(context, argv) {
   const client = new ccc.ClientPublicTestnet({ url: writeRpc });
   const cells = [];
   for await (const cell of client.findCellsByLock(qrLock, null, true)) cells.push(cell);
+  // After offckb switches the local descriptor to data2, previously funded cells
+  // still use the type id lock. Look those up too, but only for this known local pair.
+  if (isLocalData2Descriptor(systemScript)) {
+    const legacyLock = legacyLocalTypeIdScript(lockArgs);
+    for await (const cell of client.findCellsByLock(legacyLock, null, true)) cells.push(cell);
+  }
   if (cells.length === 0) fail('The QR address has no live cell. Run fund first.');
   // Spend the largest cell for the demo.
   cells.sort(function (a, b) {
     return Number(b.cellOutput.capacity - a.cellOutput.capacity);
   });
   const inputCell = cells[0];
+  // Keep change on the lock of the cell being spent, so a legacy type id cell
+  // does not move its remainder onto the data2 address.
+  const changeLock = lockFromCell(inputCell);
+  if (
+    isLocalData2Descriptor(systemScript) &&
+    String(changeLock.codeHash).toLowerCase() === LEGACY_LOCAL_TYPE_ID &&
+    changeLock.hashType === 'type'
+  ) {
+    console.log('note: spending a cell on the earlier local type id address');
+  }
   const toLock = (await ccc.Address.fromString(to, client)).script;
   const amountFp = ccc.fixedPointFrom(amount);
   const feeFp = ccc.fixedPointFrom(feeStr);
@@ -248,7 +308,7 @@ async function cmdSpend(context, argv) {
   // needs ~73 CKB. Build outputs carefully so sum(outputs)+fee == input.
   const placeholderLock = '0x' + WITNESS_PREFIX + pubkeyHex + '00'.repeat(SIG_LEN);
   const payment = ccc.CellOutput.from({ lock: toLock, capacity: amountFp });
-  const changeOut = ccc.CellOutput.from({ lock: qrLock, capacity: 0n });
+  const changeOut = ccc.CellOutput.from({ lock: changeLock, capacity: 0n });
   // CKB occupied capacity (shannons) = occupied_bytes * 1e8
   const SHANNONS_PER_BYTE = 100000000n;
   let payCap = amountFp;
@@ -288,7 +348,7 @@ async function cmdSpend(context, argv) {
   } else {
     outputs = [
       { lock: toLock, capacity: payCap },
-      { lock: qrLock, capacity: changeCap },
+      { lock: changeLock, capacity: changeCap },
     ];
     outputsData = ['0x', '0x'];
   }
